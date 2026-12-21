@@ -26,6 +26,10 @@ Qovluğu sonra silmə: brauzer faylları oradan oxuyur.
 
 Tərcümə pəncərəsində **Yadda saxla** düyməsini bas. Siyahını görmək və ya söz silmək üçün extension ikonuna, sonra **Söz dəftərini aç** düyməsinə klik et. Sözlər yalnız sənin brauzerində saxlanılır; extension-u silsən, onlar da silinir.
 
+## Təkrar rejimi
+
+Extension ikonu → **Təkrar et**. Söz göstərilir, tərcüməni xatırla, **Göstər** bas və cavabını qiymətləndir. Bilmədiyin sözlər daha tez-tez çıxır. Klaviatura: `Space` göstərir, `1` "Bildim", `2` "Bilmədim".
+
 ## Yeni dil əlavə etmək
 
 `src/languages.js` faylındakı siyahıya bir sətir yaz və extension-u yenilə:

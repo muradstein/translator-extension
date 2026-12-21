@@ -22,6 +22,11 @@ setupSelect("target", languages);
 setupCheckbox("enabled");
 setupCheckbox("instant");
 
-document.getElementById("words").addEventListener("click", () => {
-  chrome.tabs.create({ url: chrome.runtime.getURL("src/words/words.html") });
-});
+function openPage(buttonId, path) {
+  document.getElementById(buttonId).addEventListener("click", () => {
+    chrome.tabs.create({ url: chrome.runtime.getURL(path) });
+  });
+}
+
+openPage("words", "src/words/words.html");
+openPage("review", "src/review/review.html");

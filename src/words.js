@@ -26,6 +26,19 @@ export function removeWord(id) {
   return updateWords((words) => words.filter((word) => word.id !== id));
 }
 
+// Təkrar rejimi: "Bildim" səviyyəni 1 artırır, "Bilmədim" sıfırlayır.
+export const MAX_LEVEL = 5;
+
+export function recordAnswer(id, known) {
+  return updateWords((words) =>
+    words.map((word) => {
+      if (word.id !== id) return word;
+      const level = known ? Math.min((word.level ?? 0) + 1, MAX_LEVEL) : 0;
+      return { ...word, level };
+    }),
+  );
+}
+
 export function onWordsChanged(callback) {
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === "local" && changes[KEY]) callback();
