@@ -9,7 +9,8 @@ export async function translate({ text, source, target }) {
   });
 
   if (response.status === 429) {
-    throw new Error("Çox sorğu göndərildi. Bir az sonra yenidən yoxla.");
+    const error = new Error("Google çox sorğuya görə müvəqqəti limit qoyub.");
+    throw Object.assign(error, { rateLimited: true });
   }
   if (!response.ok) {
     throw new Error(`Tərcümə servisi xəta qaytardı (${response.status}).`);

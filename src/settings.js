@@ -5,7 +5,6 @@ export const DEFAULT_SETTINGS = {
   instant: false, // true: düyməsiz, seçən kimi tərcümə et
   source: AUTO,
   target: "az",
-  provider: "google",
 };
 
 export function getSettings() {
