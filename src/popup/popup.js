@@ -21,3 +21,7 @@ setupSelect("source", [[AUTO, "Avtomatik müəyyən et"], ...languages]);
 setupSelect("target", languages);
 setupCheckbox("enabled");
 setupCheckbox("instant");
+
+document.getElementById("words").addEventListener("click", () => {
+  chrome.tabs.create({ url: chrome.runtime.getURL("src/words/words.html") });
+});

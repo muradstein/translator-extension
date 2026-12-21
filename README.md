@@ -22,6 +22,10 @@ Qovluğu sonra silmə: brauzer faylları oradan oxuyur.
 - Və ya mətni seç, sağ klik et və **Tərcümə et** seç. Nəticə ayrıca pəncərədə açılır.
 - Dilləri dəyişmək üçün extension ikonuna klik et. Mənbə dili avtomatik müəyyən olunur.
 
+## Söz dəftəri
+
+Tərcümə pəncərəsində **Yadda saxla** düyməsini bas. Siyahını görmək və ya söz silmək üçün extension ikonuna, sonra **Söz dəftərini aç** düyməsinə klik et. Sözlər yalnız sənin brauzerində saxlanılır; extension-u silsən, onlar da silinir.
+
 ## Yeni dil əlavə etmək
 
 `src/languages.js` faylındakı siyahıya bir sətir yaz və extension-u yenilə:

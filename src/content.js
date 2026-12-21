@@ -10,6 +10,9 @@
       background: #fff; color: #1a1d21; font-size: 15px; line-height: 1.45; }
     .meta { font-size: 12px; color: #5c6470; margin-bottom: 4px; }
     .text { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .save { margin-top: 8px; padding: 4px 10px; border: 1px solid #b9c0ca; border-radius: 6px;
+      background: transparent; color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+    .save:disabled { cursor: default; opacity: .75; }
     .error { color: #b3261e; }
     @media (prefers-color-scheme: dark) {
       .card { background: #23262b; color: #eceef1; border-color: #3d424a; }
@@ -63,24 +66,39 @@
     return node;
   }
 
+  // Arxa plana mesaj göndərir; nəticə həmişə { ok, ... } formasındadır.
+  async function send(message) {
+    try {
+      return await chrome.runtime.sendMessage(message);
+    } catch {
+      return { ok: false, error: "Extension yenilənib. Səhifəni refresh et." };
+    }
+  }
+
+  function createSaveButton({ text, translation, from, to }) {
+    const button = el("button", "save", "Yadda saxla");
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      const result = await send({ type: "saveWord", word: { text, translation, from, to } });
+      button.textContent = result?.ok ? "Saxlanıldı ✓" : "Alınmadı, yenidən yoxla";
+      button.disabled = Boolean(result?.ok);
+    });
+    return button;
+  }
+
   async function translate(text, rect) {
     const id = ++requestId;
     const card = el("div", "card");
     card.append(el("div", "meta", "Tərcümə edilir…"));
     show(card, rect);
 
-    let result;
-    try {
-      result = await chrome.runtime.sendMessage({ type: "translate", text });
-    } catch {
-      result = { ok: false, error: "Extension yenilənib. Səhifəni refresh et." };
-    }
+    const result = await send({ type: "translate", text });
     if (id !== requestId) return;
 
     if (result?.ok) {
       const body = el("div", "text", result.translation);
       body.dir = "auto";
-      card.replaceChildren(el("div", "meta", `${result.from} → ${result.to}`), body);
+      card.replaceChildren(el("div", "meta", `${result.from} → ${result.to}`), body, createSaveButton(result));
     } else {
       card.replaceChildren(el("div", "error", result?.error ?? "Naməlum xəta."));
     }

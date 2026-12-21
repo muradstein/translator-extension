@@ -1,10 +1,18 @@
 import { translateText } from "./translate.js";
+import { addWord } from "./words.js";
 
 const MENU_ID = "translate-selection";
 
+// content.js-dən gələn hər mesaj növünə uyğun funksiya.
+const HANDLERS = {
+  translate: (message) => translateText(message.text),
+  saveWord: (message) => addWord(message.word),
+};
+
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-  if (message?.type !== "translate") return;
-  translateText(message.text).then(
+  const handler = HANDLERS[message?.type];
+  if (!handler) return;
+  handler(message).then(
     (result) => sendResponse({ ok: true, ...result }),
     (error) => sendResponse({ ok: false, error: error.message }),
   );
