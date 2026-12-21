@@ -24,7 +24,7 @@ Qovluğu sonra silmə: brauzer faylları oradan oxuyur.
 
 ## Saytlarda işarələmə
 
-Söz dəftərindəki tək sözlər başqa saytlarda sarı fonla rənglənir; üstünə gələndə tərcüməsi görünür. Öyrənilmiş sözlər (təkrar rejimində səviyyə 5) rənglənmir. Söndürmək üçün: extension ikonu → **Saxladığım sözləri saytlarda rənglə**. Bəzi saytlarda (xüsusən çox dinamik olanlarda) problem yaratsa, onu söndür.
+Söz dəftərindəki tək sözlər başqa saytlarda sarı fonla rənglənir; üstünə gələndə tərcüməsi görünür. Öyrənilmiş sözlər (təkrar rejimində səviyyə 5) rənglənmir. Rəngləmə səhifənin üstündəki ayrıca, qapalı təbəqədə çəkilir: saytın HTML-i dəyişmir və saytın kodu hansı sözlərin rəngləndiyini görə bilmir. Söndürmək üçün: extension ikonu → **Saxladığım sözləri saytlarda rənglə**.
 
 ## Tələffüz
 

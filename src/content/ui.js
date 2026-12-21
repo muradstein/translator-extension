@@ -72,5 +72,5 @@ const ui = (() => {
   const isOurs = (event) => host !== null && event.composedPath().includes(host);
   const shownBy = () => owner;
 
-  return { show, close, place, el, isOurs, shownBy };
+  return { STYLE, show, close, place, el, isOurs, shownBy };
 })();

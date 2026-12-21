@@ -1,25 +1,56 @@
 // Söz dəftərindəki sözləri səhifədə rəngləyir, üstünə gələndə tərcüməni göstərir.
+//
+// Məxfilik: səhifənin HTML-inə heç nə yazmırıq. Səhifənin öz kodu da DOM-u oxuya bilir və
+// orada <mark> görsəydi, söz dəftərində nə olduğunu öyrənərdi. Ona görə sarı qutuları
+// extension-un qapalı Shadow DOM-unda, sözlərin ekrandakı yerinə çəkirik: səhifə onları görmür.
 (() => {
-  const ATTR = "data-ste-word";
   const MAX_LEVEL = 5; // words.js-dəki ilə eyni: bu səviyyədə söz öyrənilmiş sayılır
   const TIME_BUDGET_MS = 8; // səhifə donmasın deyə bir dəfəyə bu qədər işləyirik
-  const MARK_STYLE = "background: rgba(255, 200, 0, .35); color: inherit; padding: 0; " +
-    "border-radius: 2px; cursor: help;";
-  // Bu elementlərin içinə toxunmuruq: kod, yazı sahələri, düymələr və öz işarələrimiz.
+  // Bu elementlərin içindəki mətnə baxmırıq: kod, yazı sahələri, düymələr.
   const SKIP = "script, style, noscript, template, textarea, input, select, option, " +
-    `button, code, pre, kbd, samp, [contenteditable]:not([contenteditable="false"]), mark[${ATTR}]`;
+    'button, code, pre, kbd, samp, [contenteditable]:not([contenteditable="false"])';
+  // Şüşənin özü səhifədə durur və sayt ona öz CSS-ini yaza bilər (məsələn, onu kliklənən edib
+  // sözlərin yerində "burada nəsə var?" deyə yoxlamaq üçün). Shadow DOM-un içindəki !important
+  // səhifənin !important-ından güclüdür, ona görə şüşənin stillərini burada kilidləyirik.
+  const STYLE = ui.STYLE + `
+    :host { all: initial !important; display: block !important; position: fixed !important;
+      inset: 0 auto auto 0 !important; width: 100vw !important; height: 100vh !important;
+      margin: 0 !important; padding: 0 !important; border: 0 !important;
+      overflow: clip !important; contain: strict !important; transform: none !important;
+      filter: none !important; opacity: 1 !important; visibility: visible !important;
+      pointer-events: none !important; z-index: 2147483646 !important; }
+    .box { position: fixed; pointer-events: none !important;
+      background: rgba(255, 200, 0, .32); border-radius: 2px; }
+    .card { pointer-events: none !important; }`;
 
   let lookup = new Map(); // kiçik hərfli söz → söz obyekti
   let pattern = null;
+  const entries = new Map(); // mətn hissəsi → [{ start, end, key }]
+  const nearViewport = new Set(); // ekrana yaxın elementlər
   let pendingRoots = [];
-  let pendingNodes = [];
   let scheduled = false;
-  let hideTimer = 0;
+  let overlay = null; // { host, layer, card }
+  let drawn = []; // çəkilmiş qutular: { rect, key }
+  let pointer = null;
+  let hoveredKey = null;
+  let frame = 0;
+  const range = document.createRange();
 
-  const observer = new MutationObserver((records) => {
-    for (const record of records) pendingRoots.push(...record.addedNodes);
+  const mutations = new MutationObserver((records) => {
+    for (const record of records) {
+      if (record.type === "characterData") pendingRoots.push(record.target);
+      else pendingRoots.push(...record.addedNodes);
+    }
     schedule();
   });
+
+  const intersections = new IntersectionObserver((list) => {
+    for (const entry of list) {
+      if (entry.isIntersecting) nearViewport.add(entry.target);
+      else nearViewport.delete(entry.target);
+    }
+    requestRender();
+  }, { rootMargin: "200px" });
 
   // Yalnız tək sözlər: hərf, apostrof və defis. Cümlələr işarələnmir.
   const isSingleWord = (text) => /^[\p{L}\p{M}'’-]{2,40}$/u.test(text);
@@ -39,48 +70,40 @@
     return new RegExp(`(?<![\\p{L}\\p{M}\\p{N}_])(?:${alternatives.join("|")})(?![\\p{L}\\p{M}\\p{N}_])`, "giu");
   }
 
-  function accepts(textNode) {
+  // ---- Axtarış: hansı mətn hissəsində hansı söz var (səhifəyə heç nə yazmadan) ----
+
+  function findMatches(textNode) {
     const parent = textNode.parentElement;
-    if (!parent || parent.namespaceURI !== "http://www.w3.org/1999/xhtml") return false;
-    if (parent.closest(SKIP)) return false;
-    // "g" bayraqlı regex test()-dən sonra harada qaldığını yadda saxlayır; sıfırlamasaq,
-    // matchAll() axtarışa ortadan başlayar və birinci sözü ötürər.
+    if (!parent || parent.namespaceURI !== "http://www.w3.org/1999/xhtml") return [];
+    if (parent.closest(SKIP)) return [];
+    // "g" bayraqlı regex harada qaldığını yadda saxlayır; matchAll ondan başlamasın deyə sıfırlayırıq.
     pattern.lastIndex = 0;
-    const found = pattern.test(textNode.data);
-    pattern.lastIndex = 0;
-    return found;
+    const matches = [];
+    for (const match of textNode.data.matchAll(pattern)) {
+      const key = match[0].toLowerCase();
+      if (lookup.has(key)) matches.push({ start: match.index, end: match.index + match[0].length, key });
+    }
+    return matches;
+  }
+
+  function index(textNode) {
+    const matches = findMatches(textNode);
+    if (matches.length === 0) {
+      entries.delete(textNode);
+      return;
+    }
+    entries.set(textNode, matches);
+    intersections.observe(textNode.parentElement);
   }
 
   function collect(root) {
     if (root.nodeType === Node.TEXT_NODE) {
-      if (accepts(root)) pendingNodes.push(root);
+      index(root);
       return;
     }
     if (root.nodeType !== Node.ELEMENT_NODE || root.closest(SKIP)) return;
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-      acceptNode: (node) => (accepts(node) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT),
-    });
-    while (walker.nextNode()) pendingNodes.push(walker.currentNode);
-  }
-
-  // Mətn hissəsini parçalara bölür: adi mətn + <mark> + adi mətn...
-  function wrap(textNode) {
-    const text = textNode.data;
-    const fragment = document.createDocumentFragment();
-    let last = 0;
-    for (const match of text.matchAll(pattern)) {
-      if (!lookup.has(match[0].toLowerCase())) continue;
-      fragment.append(text.slice(last, match.index));
-      const mark = document.createElement("mark");
-      mark.setAttribute(ATTR, match[0].toLowerCase());
-      mark.style.cssText = MARK_STYLE;
-      mark.textContent = match[0];
-      fragment.append(mark);
-      last = match.index + match[0].length;
-    }
-    if (last === 0) return;
-    fragment.append(text.slice(last));
-    textNode.replaceWith(fragment);
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) index(walker.currentNode);
   }
 
   function schedule() {
@@ -93,77 +116,162 @@
     scheduled = false;
     if (!pattern) return;
     const end = performance.now() + TIME_BUDGET_MS;
-    while (performance.now() < end && (pendingNodes.length || pendingRoots.length)) {
-      if (pendingNodes.length === 0) {
-        collect(pendingRoots.shift());
+    while (pendingRoots.length && performance.now() < end) collect(pendingRoots.shift());
+    if (pendingRoots.length) schedule();
+    requestRender();
+  }
+
+  // ---- Çəkmək: ekrandakı sözlərin üstünə şüşədə sarı qutu ----
+
+  function createOverlay() {
+    const host = document.createElement("div");
+    const root = host.attachShadow({ mode: "closed" });
+    const style = document.createElement("style");
+    style.textContent = STYLE;
+    const layer = document.createElement("div");
+    const card = ui.el("div", "card");
+    card.hidden = true;
+    root.append(style, layer, card);
+    return { host, layer, card };
+  }
+
+  function requestRender() {
+    if (overlay && !frame) frame = requestAnimationFrame(render);
+  }
+
+  // Sözün üstündə başqa bir şey (məsələn, açılan pəncərə) varsa, qutu çəkmirik.
+  function isOnTop(parent, rect) {
+    const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    return Boolean(hit) && (hit === parent || parent.contains(hit) || hit.contains(parent));
+  }
+
+  function visibleRects(textNode, match) {
+    if (textNode.data.slice(match.start, match.end).toLowerCase() !== match.key) return [];
+    range.setStart(textNode, match.start);
+    range.setEnd(textNode, match.end);
+    // Qutunu ekranın sərhədində kəsirik: ekrandan kənara çıxmasın və şüşənin ölçüsü heç nə xəbər verməsin.
+    return [...range.getClientRects()].flatMap((rect) => {
+      const left = Math.max(rect.left, 0);
+      const top = Math.max(rect.top, 0);
+      const right = Math.min(rect.right, innerWidth);
+      const bottom = Math.min(rect.bottom, innerHeight);
+      return right > left && bottom > top ? [new DOMRect(left, top, right - left, bottom - top)] : [];
+    });
+  }
+
+  function render() {
+    frame = 0;
+    if (!overlay) return;
+    if (!overlay.host.isConnected) document.documentElement.append(overlay.host);
+
+    const next = [];
+    for (const [textNode, matches] of entries) {
+      const parent = textNode.parentElement;
+      if (!textNode.isConnected || !parent) {
+        entries.delete(textNode);
         continue;
       }
-      const node = pendingNodes.pop();
-      if (node.isConnected) wrap(node);
+      if (!nearViewport.has(parent)) continue;
+      if (!parent.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+      for (const match of matches) {
+        for (const rect of visibleRects(textNode, match)) {
+          if (isOnTop(parent, rect)) next.push({ rect, key: match.key });
+        }
+      }
     }
-    observer.takeRecords(); // bunlar bizim öz dəyişikliklərimizdir, yenidən yoxlamağa ehtiyac yoxdur
-    if (pendingNodes.length || pendingRoots.length) schedule();
+    drawn = next;
+
+    const { layer } = overlay;
+    while (layer.children.length < drawn.length) layer.append(ui.el("div", "box"));
+    while (layer.children.length > drawn.length) layer.lastChild.remove();
+    drawn.forEach(({ rect }, i) => {
+      const box = layer.children[i].style;
+      box.left = `${rect.left}px`;
+      box.top = `${rect.top}px`;
+      box.width = `${rect.width}px`;
+      box.height = `${rect.height}px`;
+    });
+    updateHover();
   }
 
-  function unwrapAll() {
-    for (const mark of document.querySelectorAll(`mark[${ATTR}]`)) {
-      mark.replaceWith(mark.textContent);
+  // ---- Üstünə gələndə tərcümə ----
+
+  function updateHover() {
+    const hit = pointer && drawn.find(({ rect }) =>
+      pointer.x >= rect.left && pointer.x <= rect.right && pointer.y >= rect.top && pointer.y <= rect.bottom);
+    // Seçim pəncərəsi açıqdırsa, tərcüməni göstərmirik.
+    const key = hit && ui.shownBy() === null ? hit.key : null;
+    const { card } = overlay;
+    if (!key) {
+      hoveredKey = null;
+      card.hidden = true;
+      return;
     }
-    observer.takeRecords();
+    if (key !== hoveredKey) {
+      const word = lookup.get(key);
+      const body = ui.el("div", "text", word.translation);
+      body.dir = "auto";
+      card.replaceChildren(ui.el("div", "meta", `Söz dəftərindən · səviyyə ${word.level ?? 0}/${MAX_LEVEL}`), body);
+      hoveredKey = key;
+    }
+    card.hidden = false;
+    ui.place(card, hit.rect);
   }
+
+  document.addEventListener("mousemove", (event) => {
+    pointer = { x: event.clientX, y: event.clientY };
+    if (overlay) updateHover();
+  }, { passive: true, capture: true });
+  document.addEventListener("mouseleave", () => {
+    pointer = null;
+    if (overlay) updateHover();
+  });
+  addEventListener("scroll", requestRender, { passive: true, capture: true });
+  addEventListener("resize", requestRender, { passive: true });
+  // Şəkil yüklənəndə və ya səhifə dəyişəndə mətnin yeri sürüşə bilər; arabir yeniləyirik.
+  setInterval(() => {
+    if (!document.hidden && entries.size) requestRender();
+  }, 1000);
+
+  // ---- Ayarlar və söz dəftəri dəyişəndə ----
 
   async function refresh() {
-    const [{ highlight }, { words = [] }] = await Promise.all([
-      chrome.storage.sync.get("highlight"),
+    const [{ enabled, highlight }, { words = [] }] = await Promise.all([
+      chrome.storage.sync.get(["enabled", "highlight"]),
       chrome.storage.local.get("words"),
     ]);
-    observer.disconnect();
+    mutations.disconnect();
+    intersections.disconnect();
+    entries.clear();
+    nearViewport.clear();
     pendingRoots = [];
-    pendingNodes = [];
-    ui.close("highlight");
-    unwrapAll();
+    drawn = [];
+    hoveredKey = null;
 
-    pattern = highlight === false ? null : buildPattern(words);
-    if (!pattern || !document.body) return;
+    pattern = enabled === false || highlight === false ? null : buildPattern(words);
+    if (!pattern || !document.body) {
+      overlay?.host.remove();
+      overlay = null;
+      return;
+    }
+    // Şüşə səhifədə söz olub-olmamasından asılı olmayaraq qoyulur, ki onun varlığı da heç nə xəbər verməsin.
+    overlay ??= createOverlay();
+    overlay.layer.replaceChildren();
+    overlay.card.hidden = true;
+    if (!overlay.host.isConnected) document.documentElement.append(overlay.host);
+
     pendingRoots.push(document.body);
-    observer.observe(document.body, { childList: true, subtree: true });
+    mutations.observe(document.body, { childList: true, subtree: true, characterData: true });
     schedule();
   }
 
   // Təkrar rejimində səviyyələr tez-tez dəyişir, ona görə hər dəyişiklikdə dərhal yox, bir az sonra yeniləyirik.
   let refreshTimer = 0;
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (!(area === "local" && changes.words) && !(area === "sync" && changes.highlight)) return;
+    const relevant = area === "local" ? changes.words : changes.highlight || changes.enabled;
+    if (!relevant) return;
     clearTimeout(refreshTimer);
     refreshTimer = setTimeout(refresh, 500);
   });
   refresh();
-
-  function showCard(mark) {
-    const word = lookup.get(mark.getAttribute(ATTR));
-    if (!word) return;
-    const body = ui.el("div", "text", word.translation);
-    body.dir = "auto";
-    const card = ui.el("div", "card");
-    card.append(ui.el("div", "meta", `Söz dəftərindən · səviyyə ${word.level ?? 0}/${MAX_LEVEL}`), body);
-    card.addEventListener("mouseenter", () => clearTimeout(hideTimer));
-    card.addEventListener("mouseleave", hideSoon);
-    ui.show(card, mark.getBoundingClientRect(), "highlight");
-  }
-
-  function hideSoon() {
-    clearTimeout(hideTimer);
-    hideTimer = setTimeout(() => ui.close("highlight"), 250);
-  }
-
-  // Seçim pəncərəsi açıqdırsa, onu əvəz etmirik.
-  document.addEventListener("mouseover", (event) => {
-    const mark = event.target.closest?.(`mark[${ATTR}]`);
-    if (!mark || ui.shownBy() === "selection") return;
-    clearTimeout(hideTimer);
-    showCard(mark);
-  });
-  document.addEventListener("mouseout", (event) => {
-    if (event.target.closest?.(`mark[${ATTR}]`)) hideSoon();
-  });
 })();
