@@ -1,4 +1,5 @@
 import { translateText } from "./translate.js";
+import { speak } from "./speech.js";
 import { addWord } from "./words.js";
 
 const MENU_ID = "translate-selection";
@@ -7,6 +8,7 @@ const MENU_ID = "translate-selection";
 const HANDLERS = {
   translate: (message) => translateText(message.text),
   saveWord: (message) => addWord(message.word),
+  speak: (message) => speak(message.text),
 };
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {

@@ -13,5 +13,5 @@ export async function translateText(rawText) {
 
   const { source, target } = await getSettings();
   const { translation, detected } = await translateWithFallback({ text, source, target });
-  return { text, translation, from: languageName(detected), to: languageName(target) };
+  return { text, translation, fromCode: detected, from: languageName(detected), to: languageName(target) };
 }

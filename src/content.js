@@ -10,6 +10,12 @@
       background: #fff; color: #1a1d21; font-size: 15px; line-height: 1.45; }
     .meta { font-size: 12px; color: #5c6470; margin-bottom: 4px; }
     .text { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .row { position: fixed; z-index: 2147483647; display: flex; gap: 4px; }
+    .row .btn { position: static; }
+    .speak { border: 0; border-radius: 6px; padding: 2px 6px; cursor: pointer;
+      background: transparent; color: inherit; font-size: 15px; line-height: 1; }
+    .btn.speak { padding: 5px 8px; background: #1f5fbf; }
+    .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .save { margin-top: 8px; padding: 4px 10px; border: 1px solid #b9c0ca; border-radius: 6px;
       background: transparent; color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
     .save:disabled { cursor: default; opacity: .75; }
@@ -20,13 +26,17 @@
       .error { color: #ffb4ab; }
     }`;
 
-  let settings = { enabled: false, instant: false };
+  let settings = { enabled: false, instant: false, source: "auto" };
   let host = null;
   let requestId = 0; // köhnə sorğunun cavabı yeni pəncərəyə düşməsin
 
   async function loadSettings() {
-    const stored = await chrome.storage.sync.get(["enabled", "instant"]);
-    settings = { enabled: stored.enabled !== false, instant: stored.instant === true };
+    const stored = await chrome.storage.sync.get(["enabled", "instant", "source"]);
+    settings = {
+      enabled: stored.enabled !== false,
+      instant: stored.instant === true,
+      source: stored.source ?? "auto",
+    };
     if (!settings.enabled) close();
   }
   loadSettings();
@@ -75,6 +85,22 @@
     }
   }
 
+  // Səs yalnız ingiliscə üçündür: mətndə latın hərfi olmalı və mənbə dili ingilis və ya avtomatik olmalıdır.
+  function mayBeEnglish(text) {
+    return ["auto", "en"].includes(settings.source) && /\p{Script=Latin}/u.test(text);
+  }
+
+  function createSpeakButton(text, className) {
+    const button = el("button", className, "🔊");
+    button.title = "Amerika aksenti ilə oxu";
+    button.setAttribute("aria-label", button.title);
+    button.addEventListener("click", async () => {
+      const result = await send({ type: "speak", text });
+      if (!result?.ok) button.title = result?.error ?? "Səs oxunmadı.";
+    });
+    return button;
+  }
+
   function createSaveButton({ text, translation, from, to }) {
     const button = el("button", "save", "Yadda saxla");
     button.addEventListener("click", async () => {
@@ -98,7 +124,10 @@
     if (result?.ok) {
       const body = el("div", "text", result.translation);
       body.dir = "auto";
-      card.replaceChildren(el("div", "meta", `${result.from} → ${result.to}`), body, createSaveButton(result));
+      const head = el("div", "head");
+      head.append(el("div", "meta", `${result.from} → ${result.to}`));
+      if (result.fromCode?.startsWith("en")) head.append(createSpeakButton(text, "speak"));
+      card.replaceChildren(head, body, createSaveButton(result));
     } else {
       card.replaceChildren(el("div", "error", result?.error ?? "Naməlum xəta."));
     }
@@ -120,7 +149,13 @@
     }
     const button = el("button", "btn", "Tərcümə et");
     button.addEventListener("click", () => translate(text, rect));
-    show(button, rect);
+    if (!mayBeEnglish(text)) {
+      show(button, rect);
+      return;
+    }
+    const row = el("div", "row");
+    row.append(button, createSpeakButton(text, "btn speak"));
+    show(row, rect);
   }
 
   const isOurs = (event) => host !== null && event.composedPath().includes(host);
