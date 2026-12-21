@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="utf-8">
+  <title>Tərcümə ayarları</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { width: 250px; margin: 0; padding: 14px; font: 14px/1.4 system-ui, sans-serif; }
+    label { display: block; margin-bottom: 12px; }
+    select { display: block; width: 100%; margin-top: 4px; padding: 5px; font: inherit; }
+    label:last-of-type { margin-bottom: 0; }
+  </style>
+</head>
+<body>
+  <label>Hansı dildən <select id="source"></select></label>
+  <label>Hansı dilə <select id="target"></select></label>
+  <label><input type="checkbox" id="enabled"> Aktivdir</label>
+  <label><input type="checkbox" id="instant"> Seçən kimi tərcümə et</label>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
