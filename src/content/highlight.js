@@ -19,9 +19,9 @@
       overflow: clip !important; contain: strict !important; transform: none !important;
       filter: none !important; opacity: 1 !important; visibility: visible !important;
       pointer-events: none !important; z-index: 2147483646 !important; }
-    .box { position: fixed; pointer-events: none !important;
+    .box { position: fixed; left: 0; top: 0; pointer-events: none !important;
       background: rgba(255, 200, 0, .32); border-radius: 2px; }
-    .card { pointer-events: none !important; }`;
+    .card { left: 0; top: 0; pointer-events: none !important; }`;
 
   let lookup = new Map(); // kiçik hərfli söz → söz obyekti
   let pattern = null;
@@ -159,10 +159,11 @@
     });
   }
 
+  // Səhifə şüşəni silibsə, onu burada geri qaytarmırıq: bu, səhifədə söz olub-olmamasından asılı
+  // olardı və sayt şüşənin geri gəlib-gəlmədiyinə baxıb nəticə çıxarardı. Yalnız refresh() qaytarır.
   function render() {
     frame = 0;
-    if (!overlay) return;
-    if (!overlay.host.isConnected) document.documentElement.append(overlay.host);
+    if (!overlay?.host.isConnected) return;
 
     const next = [];
     for (const [textNode, matches] of entries) {
@@ -184,10 +185,11 @@
     const { layer } = overlay;
     while (layer.children.length < drawn.length) layer.append(ui.el("div", "box"));
     while (layer.children.length > drawn.length) layer.lastChild.remove();
+    // Qutunu left/top ilə yox, transform ilə yerləşdiririk. Brauzer left/top dəyişikliyini
+    // "layout shift" kimi qeyd edir və koordinatları sayta bildirir; transform-u isə qeyd etmir.
     drawn.forEach(({ rect }, i) => {
       const box = layer.children[i].style;
-      box.left = `${rect.left}px`;
-      box.top = `${rect.top}px`;
+      box.transform = `translate(${rect.left}px, ${rect.top}px)`;
       box.width = `${rect.width}px`;
       box.height = `${rect.height}px`;
     });
@@ -215,10 +217,22 @@
       hoveredKey = key;
     }
     card.hidden = false;
-    ui.place(card, hit.rect);
+    placeCard(card, hit.rect);
+  }
+
+  // ui.place kimi: sözün altında, yer yoxdursa üstündə. Fərq: transform ilə (səbəbi render()-dədir).
+  function placeCard(card, rect) {
+    const { width, height } = card.getBoundingClientRect();
+    const below = rect.bottom + 8;
+    const top = below + height <= innerHeight - 8 ? below : rect.top - height - 8;
+    const clamp = (value, max) => Math.max(8, Math.min(value, max));
+    card.style.transform =
+      `translate(${clamp(rect.left, innerWidth - width - 8)}px, ${clamp(top, innerHeight - height - 8)}px)`;
   }
 
   document.addEventListener("mousemove", (event) => {
+    // Saytın öz kodu saxta siçan hərəkəti göndərib sözlərin yerini yoxlaya bilər; yalnız əsl hərəkətə baxırıq.
+    if (!event.isTrusted) return;
     pointer = { x: event.clientX, y: event.clientY };
     if (overlay) updateHover();
   }, { passive: true, capture: true });
