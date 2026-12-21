@@ -22,6 +22,10 @@ Qovluğu sonra silmə: brauzer faylları oradan oxuyur.
 - Və ya mətni seç, sağ klik et və **Tərcümə et** seç. Nəticə ayrıca pəncərədə açılır.
 - Dilləri dəyişmək üçün extension ikonuna klik et. Mənbə dili avtomatik müəyyən olunur.
 
+## Saytlarda işarələmə
+
+Söz dəftərindəki tək sözlər başqa saytlarda sarı fonla rənglənir; üstünə gələndə tərcüməsi görünür. Öyrənilmiş sözlər (təkrar rejimində səviyyə 5) rənglənmir. Söndürmək üçün: extension ikonu → **Saxladığım sözləri saytlarda rənglə**. Bəzi saytlarda (xüsusən çox dinamik olanlarda) problem yaratsa, onu söndür.
+
 ## Tələffüz
 
 İngiliscə mətni seçəndə **Tərcümə et** düyməsinin yanında 🔊 düyməsi çıxır: mətni Amerika aksenti ilə oxuyur. Səs kompüterindəki sistem səslərindən götürülür (macOS-da adətən Samantha) və internetə sorğu getmir.

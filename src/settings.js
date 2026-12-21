@@ -3,6 +3,7 @@ import { AUTO } from "./languages.js";
 export const DEFAULT_SETTINGS = {
   enabled: true,
   instant: false, // true: düyməsiz, seçən kimi tərcümə et
+  highlight: true, // söz dəftərindəki sözləri saytlarda rənglə
   source: AUTO,
   target: "az",
 };

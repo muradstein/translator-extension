@@ -21,6 +21,7 @@ setupSelect("source", [[AUTO, "Avtomatik müəyyən et"], ...languages]);
 setupSelect("target", languages);
 setupCheckbox("enabled");
 setupCheckbox("instant");
+setupCheckbox("highlight");
 
 function openPage(buttonId, path) {
   document.getElementById(buttonId).addEventListener("click", () => {

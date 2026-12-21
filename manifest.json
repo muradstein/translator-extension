@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Seç və Tərcümə et",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Səhifədə seçilmiş sözü və ya cümləni tərcümə edir.",
   "permissions": ["storage", "contextMenus", "tts"],
   "host_permissions": [
@@ -15,7 +15,11 @@
   "content_scripts": [
     {
       "matches": ["http://*/*", "https://*/*", "file:///*"],
-      "js": ["src/content.js"],
+      "js": [
+        "src/content/ui.js",
+        "src/content/selection.js",
+        "src/content/highlight.js"
+      ],
       "all_frames": true
     }
   ],
